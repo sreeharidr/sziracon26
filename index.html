@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Federated Learning — SZIRACON 26</title>
+<style>
+:root{
+  color-scheme: light;
+  --surface-1:#fcfcfb; --page:#f9f9f7;
+  --text-primary:#0b0b0b; --text-secondary:#52514e; --muted:#898781;
+  --grid:#e1e0d9; --baseline:#c3c2b7; --border:rgba(11,11,11,0.10);
+  --series-1:#2a78d6; --series-2:#eb6834;
+  --mid:#f0efec; --good:#0ca30c; --critical:#d03b3b;
+  --radius:14px;
+}
+@media (prefers-color-scheme: dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme: dark;
+    --surface-1:#1a1a19; --page:#0d0d0d;
+    --text-primary:#ffffff; --text-secondary:#c3c2b7; --muted:#898781;
+    --grid:#2c2c2a; --baseline:#383835; --border:rgba(255,255,255,0.10);
+    --series-1:#3987e5; --series-2:#d95926; --mid:#383835;
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;height:100%}
+body{
+  background:var(--page);color:var(--text-primary);
+  font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;
+  display:flex;flex-direction:column;min-height:100dvh;overscroll-behavior-y:contain
+}
+
+/* ---------- chrome ---------- */
+header{
+  position:sticky;top:0;z-index:30;background:var(--page);
+  border-bottom:1px solid var(--border);padding:9px 14px 8px
+}
+.hdr{max-width:560px;margin:0 auto}
+.hdr .top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.hdr h1{font-size:14px;margin:0;font-weight:650;letter-spacing:-0.01em}
+.hdr .sess{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.hdr .who{font-size:12px;color:var(--text-secondary);margin-top:1px}
+.pips{display:flex;gap:5px;margin-top:9px}
+.pips b{
+  flex:1;height:3px;border-radius:2px;background:var(--grid);
+  transition:background .25s;cursor:pointer
+}
+.pips b.done{background:var(--series-1);opacity:.42}
+.pips b.now{background:var(--series-1)}
+
+main{flex:1;overflow-y:auto;padding:16px 14px 30px}
+.step{max-width:560px;margin:0 auto;display:none}
+.step.on{display:block;animation:in .22s ease}
+@keyframes in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+
+.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:600}
+h2.t{font-size:21px;font-weight:660;letter-spacing:-0.02em;margin:5px 0 8px}
+p.lead{font-size:14px;color:var(--text-secondary);margin:0 0 18px}
+p.note{font-size:13px;color:var(--text-secondary);margin:12px 0 0}
+
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:var(--radius);padding:15px;margin-bottom:13px}
+
+/* ---------- form ---------- */
+label{display:block;font-size:12px;color:var(--text-secondary);margin:0 0 5px}
+.field{margin-bottom:13px}
+input[type=number],input[type=text]{
+  width:100%;padding:12px;font-size:16px;font-family:inherit;
+  background:var(--page);color:var(--text-primary);
+  border:1.5px solid var(--baseline);border-radius:10px;appearance:none
+}
+input.bad{border-color:var(--critical)}
+.err{font-size:12px;color:var(--critical);margin-top:4px;display:none}
+.err.show{display:block}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.seg{display:flex;gap:7px}
+.seg button{
+  flex:1;padding:12px 4px;font-size:14px;font-family:inherit;font-weight:550;
+  background:var(--page);color:var(--text-secondary);
+  border:1.5px solid var(--baseline);border-radius:10px;cursor:pointer
+}
+.seg button[aria-pressed=true]{background:var(--series-1);border-color:var(--series-1);color:#fff}
+.seg button.no[aria-pressed=true]{background:var(--series-2);border-color:var(--series-2)}
+.seg.bad button{border-color:var(--critical)}
+
+button.act{
+  width:100%;padding:15px;font-size:15px;font-weight:620;font-family:inherit;
+  background:var(--series-1);color:#fff;border:0;border-radius:11px;cursor:pointer
+}
+button.act.ghost{background:transparent;color:var(--series-1);border:1.5px solid var(--series-1)}
+button.act:disabled{background:var(--baseline);color:var(--muted);cursor:default;border-color:var(--baseline)}
+.nav{display:flex;gap:10px;margin-top:16px}
+.nav button{
+  padding:13px 18px;font-size:14px;font-weight:600;font-family:inherit;border-radius:10px;cursor:pointer;
+  background:transparent;color:var(--text-secondary);border:1.5px solid var(--baseline)
+}
+.nav button.pri{flex:1;background:var(--series-1);color:#fff;border-color:var(--series-1)}
+.nav button:disabled{opacity:.4;cursor:default}
+
+/* random helper bar */
+.helper{
+  display:flex;align-items:center;gap:10px;background:var(--page);
+  border:1px dashed var(--baseline);border-radius:10px;padding:10px 12px;margin-bottom:16px
+}
+.helper span{flex:1;font-size:12px;color:var(--text-secondary);line-height:1.35}
+.helper button{
+  flex:none;padding:9px 13px;font-size:13px;font-weight:600;font-family:inherit;
+  background:transparent;border:1.5px solid var(--series-1);color:var(--series-1);
+  border-radius:9px;cursor:pointer;white-space:nowrap
+}
+
+/* progress + list */
+.count{font-size:13px;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.balance{display:flex;gap:5px;margin:9px 0 0}
+.pip{flex:1;height:7px;border-radius:4px;background:var(--grid)}
+.pip.y{background:var(--series-1)} .pip.n{background:var(--series-2)}
+table.pts{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+table.pts th{text-align:right;font-weight:500;color:var(--muted);padding:5px 3px;
+  border-bottom:1px solid var(--grid);font-size:9.5px;text-transform:uppercase;letter-spacing:.04em}
+table.pts th:first-child,table.pts td:first-child{text-align:left}
+table.pts td{padding:6px 3px;border-bottom:1px solid var(--grid);text-align:right;color:var(--text-secondary)}
+.tag{display:inline-block;padding:1px 6px;border-radius:5px;font-size:10px;font-weight:600}
+.tag.y{background:color-mix(in srgb,var(--series-1) 16%,transparent);color:var(--series-1)}
+.tag.n{background:color-mix(in srgb,var(--series-2) 16%,transparent);color:var(--series-2)}
+
+/* weights */
+.wrow{display:grid;grid-template-columns:88px 1fr 52px;align-items:center;gap:8px;margin-bottom:7px}
+.wname{font-size:12px;color:var(--text-secondary)}
+.wval{font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+.wbar{position:relative;height:14px;background:var(--mid);border-radius:4px;overflow:hidden}
+.wbar i{position:absolute;top:0;bottom:0;display:block;border-radius:3px}
+.wbar .zero{position:absolute;top:-2px;bottom:-2px;left:50%;width:1px;background:var(--baseline)}
+
+.payload{background:var(--page);border:1px dashed var(--baseline);border-radius:10px;
+  padding:13px;font-variant-numeric:tabular-nums;font-size:12.5px;word-break:break-all;line-height:1.75}
+.leak{display:flex;align-items:center;gap:8px;margin-top:11px;font-size:13.5px;font-weight:620;color:var(--good)}
+
+.stat{display:flex;gap:9px;margin-bottom:13px}
+.tile .n{font-size:9.5px;color:var(--muted);margin-top:1px;line-height:1.3}
+.ledger{display:flex;flex-direction:column;gap:6px}
+.lg{display:grid;grid-template-columns:60px 1fr;gap:9px;align-items:start;
+  padding:8px 10px;background:var(--page);border-radius:9px;font-size:12px}
+.lg.now{outline:1.5px solid var(--series-1);outline-offset:-1.5px}
+.lg b{font-weight:660;color:var(--text-primary)}
+.lg .s{color:var(--text-secondary);line-height:1.45}
+.lg .ok{color:var(--good);font-weight:640;white-space:nowrap}
+.wh{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);
+  font-weight:650;margin-bottom:10px}
+.wblock+.wblock{margin-top:15px;padding-top:14px;border-top:1px solid var(--border)}
+.diverge{font-size:12px;color:var(--text-secondary);line-height:1.5;
+  margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+.diverge b{color:var(--text-primary);font-variant-numeric:tabular-nums;font-weight:660}
+.tile{flex:1;background:var(--page);border-radius:10px;padding:9px 11px}
+.tile .k{font-size:9.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.tile .v{font-size:23px;font-weight:660;letter-spacing:-0.02em;margin-top:1px}
+
+.cmp .lbl{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;margin-bottom:5px}
+.cmp .lbl b{font-variant-numeric:tabular-nums;font-weight:660;white-space:nowrap}
+.cmp .track{height:22px;background:var(--mid);border-radius:5px;overflow:hidden;margin-bottom:14px}
+.cmp .track i{display:block;height:100%;border-radius:4px}
+
+.big{font-size:40px;font-weight:680;letter-spacing:-0.03em;line-height:1.05}
+.sub{font-size:13px;color:var(--text-secondary);margin-top:5px}
+.lock{text-align:center;padding:44px 18px;color:var(--muted)}
+.lock .dot{width:8px;height:8px;border-radius:50%;background:var(--series-1);display:inline-block;margin:0 3px;animation:p 1.3s infinite}
+.lock .dot:nth-child(2){animation-delay:.18s}.lock .dot:nth-child(3){animation-delay:.36s}
+@keyframes p{0%,60%,100%{opacity:.22}30%{opacity:1}}
+svg .grid{stroke:var(--grid);stroke-width:1}
+svg .axis{stroke:var(--baseline);stroke-width:1}
+svg text{fill:var(--muted);font-size:10px;font-family:inherit}
+</style>
+</head>
+<body>
+
+<header><div class="hdr">
+  <div class="top">
+    <h1>Federated Learning — live</h1>
+    <span class="sess" id="sessTag">—</span>
+  </div>
+  <div class="who" id="whoTag">not joined</div>
+  <div class="pips" id="pips"></div>
+</div></header>
+
+<main>
+
+<!-- 1 ───────────────────────────────── JOIN -->
+<section class="step" data-k="join">
+  <div class="eyebrow">Step 1 of 7</div>
+  <h2 class="t">Your centre</h2>
+  <p class="lead">Forty-one centres, one study. Yours is one of them.</p>
+  <div class="card">
+    <div class="field">
+      <label for="centreName">Name your centre</label>
+      <input type="text" id="centreName" placeholder="e.g. Centre 14" autocomplete="off" maxlength="28">
+      <div class="err" id="eCentre">Please give your centre a name.</div>
+    </div>
+  </div>
+  <div class="nav"><button class="pri" id="btnJoin">Join the study</button></div>
+</section>
+
+<!-- 2 ───────────────────────────────── PATIENTS -->
+<section class="step" data-k="patients">
+  <div class="eyebrow">Step 2 of 7</div>
+  <h2 class="t">Your ten patients</h2>
+  <p class="lead">
+    Picture real patients from your own clinic — but enter no names, no ID, no date of birth.
+    Those fields do not exist here. Aim for about five who responded and five who did not.
+  </p>
+
+  <div class="card">
+    <div class="count" id="ptCount">0 of 10 entered</div>
+    <div class="balance" id="balance"></div>
+  </div>
+
+  <div class="helper">
+    <span>In a hurry? This fills the seven clinical fields with plausible values —
+          <b>you</b> still decide the response.</span>
+    <button type="button" id="btnRandom">Fill for me</button>
+  </div>
+
+  <div class="card">
+    <div class="grid2">
+      <div class="field"><label for="fAge">Age (years)</label>
+        <input type="number" id="fAge" inputmode="numeric" placeholder="20–90">
+        <div class="err" id="eAge"></div></div>
+      <div class="field"><label>Sex</label>
+        <div class="seg" data-bin="fSex">
+          <button type="button" data-v="1">Female</button>
+          <button type="button" data-v="0">Male</button></div>
+        <div class="err" id="eSex">Required.</div></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label for="fDur">Disease duration (years)</label>
+        <input type="number" id="fDur" inputmode="decimal" step="0.5" placeholder="0–40">
+        <div class="err" id="eDur"></div></div>
+      <div class="field"><label for="fDas">Baseline DAS28</label>
+        <input type="number" id="fDas" inputmode="decimal" step="0.1" placeholder="2.0–9.4">
+        <div class="err" id="eDas"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Seropositive (RF / anti-CCP)</label>
+        <div class="seg" data-bin="fSero">
+          <button type="button" data-v="1">Yes</button>
+          <button type="button" class="no" data-v="0">No</button></div>
+        <div class="err" id="eSero">Required.</div></div>
+      <div class="field"><label>Current smoker</label>
+        <div class="seg" data-bin="fSmoke">
+          <button type="button" data-v="1">Yes</button>
+          <button type="button" class="no" data-v="0">No</button></div>
+        <div class="err" id="eSmoke">Required.</div></div>
+    </div>
+    <div class="field"><label>Erosions on baseline X-ray</label>
+      <div class="seg" data-bin="fEro">
+        <button type="button" data-v="1">Yes</button>
+        <button type="button" class="no" data-v="0">No</button></div>
+      <div class="err" id="eEro">Required.</div></div>
+  </div>
+
+  <div class="card">
+    <label style="color:var(--text-primary);font-weight:620;font-size:13.5px;margin-bottom:8px">
+      Did this patient respond to methotrexate at 6 months?</label>
+    <div class="seg" data-bin="fOut">
+      <button type="button" data-v="1">Responded</button>
+      <button type="button" class="no" data-v="0">Did not respond</button></div>
+    <div class="err" id="eOut">Please choose one — this is the answer the model learns from.</div>
+  </div>
+
+  <button class="act" id="btnAdd">Add this patient</button>
+  <div id="ptTableWrap" style="margin-top:16px"></div>
+  <div class="nav"><button class="pri" id="toTrain" disabled>Continue &nbsp;→</button></div>
+</section>
+
+<!-- 3 ───────────────────────────────── TRAIN -->
+<section class="step" data-k="train">
+  <div class="eyebrow">Step 3 of 7</div>
+  <h2 class="t">Train on your device</h2>
+  <p class="lead">
+    All ten of your patients train the model, right here. Nothing has been sent anywhere yet.
+  </p>
+  <div class="card"><div id="weightsMine"></div></div>
+  <button class="act" id="btnTrain">Train on my device</button>
+  <p class="note" id="trainNote"></p>
+  <div class="nav">
+    <button id="backP">← Back</button>
+    <button class="pri" id="toSend" disabled>Continue &nbsp;→</button>
+  </div>
+</section>
+
+<!-- 4 ───────────────────────────────── SEND -->
+<section class="step" data-k="send">
+  <div class="eyebrow">Step 4 of 7</div>
+  <h2 class="t">What leaves this phone</h2>
+  <p class="lead">Eight numbers. That is the entire model.</p>
+  <div class="card">
+    <div class="payload" id="payload">—</div>
+    <div class="leak">
+      <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M8 1.6 3 3.5v3.9c0 3 2.1 5.8 5 6.9 2.9-1.1 5-3.9 5-6.9V3.5L8 1.6Z"
+              fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M5.9 8.1 7.3 9.6l2.9-3" fill="none" stroke="currentColor"
+              stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>Patient records sent: <b>0</b></span>
+    </div>
+  </div>
+  <button class="act" id="btnSend">Send my model</button>
+  <div class="nav"><button id="backT">← Back</button></div>
+</section>
+
+<!-- 5 ───────────────────────────────── LIVE -->
+<section class="step" data-k="live">
+  <div class="eyebrow">Step 5 of 7</div>
+  <h2 class="t">The shared model</h2>
+  <p class="lead" id="liveLead">Waiting for the first round to close…</p>
+  <p class="note" id="autoTag" style="margin:-10px 0 14px;color:var(--good);font-weight:600"></p>
+
+  <div class="card">
+    <div class="stat">
+      <div class="tile"><div class="k">Trained here</div><div class="v" id="dTrained">0</div>
+        <div class="n">times, on this device</div></div>
+      <div class="tile"><div class="k">Models sent</div><div class="v" id="dSent">0</div>
+        <div class="n">8 numbers each</div></div>
+      <div class="tile"><div class="k">Patients sent</div><div class="v" id="dPat">0</div>
+        <div class="n">and it stays 0</div></div>
+    </div>
+    <div class="ledger" id="ledger"></div>
+  </div>
+
+  <div class="card">
+    <div class="stat">
+      <div class="tile"><div class="k">Round</div><div class="v" id="gRound">—</div></div>
+      <div class="tile"><div class="k">Centres</div><div class="v" id="gCentres">—</div></div>
+      <div class="tile"><div class="k">Patients</div><div class="v" id="gPatients">—</div></div>
+    </div>
+    <div id="chart"></div>
+  </div>
+  <div class="card">
+    <div class="wblock"><div class="wh">Your model — trained here, on your ten patients</div>
+      <div id="weightsMineLive"></div></div>
+    <div class="wblock"><div class="wh">The shared model — the one on the projector</div>
+      <div id="weightsGlobal"></div></div>
+    <div class="diverge" id="diverge"></div>
+  </div>
+  <p class="note">Blue pushes response up, orange pushes it down.</p>
+  <div class="nav"><button class="pri" id="toCompare" disabled>Continue &nbsp;→</button></div>
+</section>
+
+<!-- 6 ───────────────────────────────── COMPARE -->
+<section class="step" data-k="compare">
+  <div class="eyebrow">Step 6 of 7</div>
+  <h2 class="t">Alone, or together</h2>
+  <p class="lead">
+    Both models judged on patients they have never seen. Yours were excluded from the
+    shared model before it was tested on them — leave-one-centre-out, the way multi-centre
+    studies check themselves.
+  </p>
+  <div class="card cmp" id="cmpBars"></div>
+  <div id="cmpVerdict"></div>
+  <div class="nav"><button class="pri" id="toPredict" disabled>Continue &nbsp;→</button></div>
+</section>
+
+<!-- 7 ───────────────────────────────── PREDICT -->
+<section class="step" data-k="predict">
+  <div class="eyebrow">Step 7 of 7</div>
+  <h2 class="t">Try the shared model</h2>
+  <div id="predLocked" class="card">
+    <div class="lock">
+      <div style="font-size:16px;font-weight:620;color:var(--text-primary)">Training still running</div>
+      <p class="note" id="lockNote" style="text-align:center">This opens once every round has closed.</p>
+      <div style="margin-top:16px"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+    </div>
+  </div>
+  <div id="predOpen" style="display:none">
+    <div class="card">
+      <div class="grid2">
+        <div class="field"><label for="pAge">Age</label>
+          <input type="number" id="pAge" value="48" inputmode="numeric"></div>
+        <div class="field"><label>Sex</label>
+          <div class="seg" data-bin="pSex">
+            <button type="button" data-v="1">Female</button>
+            <button type="button" data-v="0">Male</button></div></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label for="pDur">Duration (y)</label>
+          <input type="number" id="pDur" value="4" step="0.5" inputmode="decimal"></div>
+        <div class="field"><label for="pDas">DAS28</label>
+          <input type="number" id="pDas" value="5.2" step="0.1" inputmode="decimal"></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Seropositive</label>
+          <div class="seg" data-bin="pSero">
+            <button type="button" data-v="1">Yes</button>
+            <button type="button" class="no" data-v="0">No</button></div></div>
+        <div class="field"><label>Smoker</label>
+          <div class="seg" data-bin="pSmoke">
+            <button type="button" data-v="1">Yes</button>
+            <button type="button" class="no" data-v="0">No</button></div></div>
+      </div>
+      <div class="field"><label>Erosions</label>
+        <div class="seg" data-bin="pEro">
+          <button type="button" data-v="1">Yes</button>
+          <button type="button" class="no" data-v="0">No</button></div></div>
+    </div>
+    <div class="card" style="text-align:center;padding:26px 15px">
+      <div class="big" id="predVal">—</div>
+      <div class="sub" id="predSub">chance of responding to methotrexate</div>
+    </div>
+    <p class="note">
+      Nobody can truly predict methotrexate response from seven variables. What this model
+      learned is not biology — it is what this room collectively believes. That is still a real
+      finding, and no patient record left any device to produce it.
+    </p>
+  </div>
+</section>
+
+</main>
+
+<script type="module">
+/* =====================================================================
+   FIREBASE CONFIG  —  THE ONLY THING YOU NORMALLY EDIT
+   ---------------------------------------------------------------------
+   Live project: sziracon-42c99 (Realtime Database, asia-southeast1).
+   These values are public by design; the security is the RULES in the
+   console, which open only /sessions and only until 30 September 2026.
+
+   To go back to the offline demo (40 simulated centres, no network),
+   blank out apiKey below.
+
+   Keep this identical to the block in presenter.html.
+   ===================================================================== */
+const FIREBASE_CONFIG = {
+  apiKey:            "AIzaSyCTYZdK-uVrG7V8HtIx-RlF4fJvt29mA4I",
+  authDomain:        "sziracon-42c99.firebaseapp.com",
+  databaseURL:       "https://sziracon-42c99-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:         "sziracon-42c99",
+  storageBucket:     "sziracon-42c99.firebasestorage.app",
+  messagingSenderId: "441569087188",
+  appId:             "1:441569087188:web:f232255e3083d6ced9b541"
+};
+/* =====================================================================
+   FL CORE — keep in sync with fl-core.js (node)
+   ===================================================================== */
+const SCALER=[{m:45,s:13},{m:.5,s:.5},{m:5,s:4},{m:5,s:1.2},{m:.5,s:.5},{m:.5,s:.5},{m:.5,s:.5}];
+const NF=7, NW=8;
+const TRAIN={epochs:6, lr:0.25, l2:0.02};
+const WNAMES=['intercept','age','sex (F)','duration','das28','seropositive','smoker','erosions'];
+
+const zeroW=()=>new Array(NW).fill(0);
+const std=r=>r.map((v,j)=>(v-SCALER[j].m)/SCALER[j].s);
+function sig(z){ if(z>=0) return 1/(1+Math.exp(-z)); const e=Math.exp(z); return e/(1+e); }
+function prob(w,row){ const x=std(row); let z=w[0]; for(let j=0;j<NF;j++) z+=w[j+1]*x[j]; return sig(z); }
+const lab=(w,row)=>prob(w,row)>=.5?1:0;
+function corr(w,rows,ys){ let c=0; rows.forEach((r,i)=>{ if(lab(w,r)===ys[i]) c++; }); return c; }
+const accOf=(w,rows,ys)=>rows.length?corr(w,rows,ys)/rows.length:null;
+
+function trainLocal(start,rows,ys,o={}){
+  const {epochs,lr,l2}={...TRAIN,...o}, n=rows.length, w=start.slice();
+  if(!n) return w;
+  const X=rows.map(std);
+  for(let e=0;e<epochs;e++){
+    const g=new Array(NW).fill(0);
+    for(let i=0;i<n;i++){
+      let z=w[0]; for(let j=0;j<NF;j++) z+=w[j+1]*X[i][j];
+      const err=sig(z)-ys[i]; g[0]+=err;
+      for(let j=0;j<NF;j++) g[j+1]+=err*X[i][j];
+    }
+    for(let k=0;k<NW;k++){ let gr=g[k]/n; if(k>0) gr+=l2*w[k]; w[k]-=lr*gr; }
+  }
+  return w;
+}
+function fedAvg(ups){
+  const live=ups.filter(u=>u&&u.n>0); if(!live.length) return null;
+  const tot=live.reduce((a,u)=>a+u.n,0), out=zeroW();
+  live.forEach(u=>{ const s=u.n/tot; for(let k=0;k<NW;k++) out[k]+=s*u.weights[k]; });
+  return {weights:out, centres:live.length, patients:tot};
+}
+/* leave-one-centre-out: the model built from everyone EXCEPT you */
+const fedAvgExcluding=(ups,id)=>fedAvg(ups.filter(u=>u.id!==id));
+
+/* state is declared early: the Firebase transport needs S.id */
+const S={centre:'', id:'c-'+Math.random().toString(36).slice(2,8),
+         patients:[], rows:[], ys:[], mine:null, alone:null,
+         global:null, curve:[], complete:false, auto:false, lastAuto:0, ledger:[]};
+const $=id=>document.getElementById(id);
+
+/* =====================================================================
+   TRANSPORT
+   Client sends: {id, weights[8], n, looCorrect, peerCorrect, evalTotal}
+   Server sends: {round, weights, centres, patients, pooledLoo, pooledPeer,
+                  pooledTotal, myLoo, myPeer, complete}
+   No patient row ever travels — not even for testing.
+   ===================================================================== */
+const Q=new URLSearchParams(location.search);
+const SESSION=Q.get('session')||'test-01';
+const AUTOSTART=Q.get('start')==='1';
+const TOTAL_ROUNDS=10;
+
+/* ---- MOCK: 40 simulated centres. Works with no network at all. ---- */
+const MockTransport=(()=>{
+  let seed=97; const rnd=()=>{seed=(seed*1664525+1013904223)>>>0; return seed/4294967296;};
+  const gau=()=>{const u=Math.max(rnd(),1e-9),v=Math.max(rnd(),1e-9);
+    return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
+  const BELIEF=[1.10,-0.30,-0.20,-0.55,-0.90,-0.35,-0.75,-0.55];
+  const COH=[[52,12,.72,9,4,5.9,1,.8,.25,.7],[41,11,.80,2,1.5,4.4,.9,.5,.2,.2],
+             [65,8,.68,7,4,5.2,1.1,.6,.3,.55],[31,6,.85,2,1.5,4.9,1,.55,.15,.25],
+             [47,14,.75,5,4,5.3,1.3,.65,.35,.45]];
+  const cl=(x,a,b)=>Math.min(Math.max(x,a),b);
+  function centre(i){
+    const c=COH[i%5], bel=BELIEF.map(w=>w+gau()*0.60);
+    const rows=[],ys=[]; let ny=0,nn=0,g=0;
+    while(rows.length<10&&g++<3000){
+      const p=[cl(Math.round(c[0]+gau()*c[1]),20,80), rnd()<c[2]?1:0,
+               cl(+(c[3]+gau()*c[4]).toFixed(1),0,20), cl(+(c[5]+gau()*c[6]).toFixed(1),2,8),
+               rnd()<c[7]?1:0, rnd()<c[8]?1:0, rnd()<c[9]?1:0];
+      const x=std(p); let z=bel[0]; for(let j=0;j<NF;j++) z+=bel[j+1]*x[j];
+      const y=sig(z+gau()*0.45)>=.5?1:0;
+      if(y&&ny>=5) continue; if(!y&&nn>=5) continue;
+      rows.push(p); ys.push(y); y?ny++:nn++;
+    }
+    return {id:'P'+i, rows, ys, alone:trainLocal(zeroW(),rows,ys,{epochs:TRAIN.epochs*TOTAL_ROUNDS})};
+  }
+  const peers=Array.from({length:40},(_,i)=>centre(i));
+  const JOIN=[1,2,4,7,11,16,22,29,35,40];
+  let round=0, global=zeroW(), ls=[], me={rows:[],ys:[],n:0};
+  return {
+    kind:'mock',
+    onGlobal(f){ ls.push(f); },
+    async join(){ return true; },
+    setLocal(rows,ys){ me={rows,ys,n:rows.length}; },
+    async publishSolo(){ /* nothing to publish offline */ },
+    async submit(weights,n){
+      round++;
+      const active=peers.slice(0, JOIN[Math.min(round,JOIN.length)-1]);
+      const ups=active.map(p=>({id:p.id, weights:trainLocal(global,p.rows,p.ys), n:10}));
+      ups.push({id:'me', weights, n});
+      const agg=fedAvg(ups); global=agg.weights;
+      let loo=0, peer=0, tot=0;
+      active.forEach((p,k)=>{
+        loo +=corr(fedAvgExcluding(ups,p.id).weights, p.rows, p.ys);
+        peer+=corr(active[(k+1)%active.length].alone, p.rows, p.ys);
+        tot +=p.rows.length;
+      });
+      const myWithout=fedAvgExcluding(ups,'me').weights, myPeer=active[0].alone;
+      loo+=corr(myWithout,me.rows,me.ys); peer+=corr(myPeer,me.rows,me.ys); tot+=me.n;
+      const out={round, weights:global, centres:agg.centres, patients:agg.patients,
+                 pooledLoo:loo, pooledPeer:peer, pooledTotal:tot,
+                 myWithout, myPeer, complete:round>=TOTAL_ROUNDS};
+      setTimeout(()=>ls.forEach(f=>f(out)), 430);
+      return round;
+    }
+  };
+})();
+
+/* ---- FIREBASE: real transport. Realtime Database, no server code.
+   The presenter page closes each round; this page only ever writes
+   weights and counts. The data shape is documented in SETUP.md. ---- */
+async function makeFirebaseTransport(cfg){
+  const {initializeApp}=await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js');
+  const {getDatabase,ref,set,get,onValue}=
+    await import('https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js');
+  const db=getDatabase(initializeApp(cfg));
+  const P=`sessions/${SESSION}`;
+  const id=S.id;
+  let ls=[], me={rows:[],ys:[],n:0}, solo=null, name='', seen=-1, last={};
+
+  const emit=o=>{ last={...last,...o}; ls.forEach(f=>f(last)); };
+
+  onValue(ref(db,`${P}/meta`),snap=>{
+    const m=snap.val(); if(!m) return;
+    if(m.state==='complete') emit({complete:true});
+  });
+
+  // a new global model for round r has appeared
+  onValue(ref(db,`${P}/global`),async snap=>{
+    const all=snap.val(); if(!all) return;
+    const rounds=Object.keys(all).map(Number).sort((a,b)=>a-b);
+    const r=rounds[rounds.length-1];
+    if(r<=seen) return; seen=r;
+    const g=all[r];
+
+    // leave-one-centre-out, computed HERE from the round's weights.
+    // Reading other centres' weights is fine — weights are what travel.
+    const upsSnap=await get(ref(db,`${P}/updates/${r}`));
+    const ups=Object.entries(upsSnap.val()||{}).map(([k,v])=>({id:k,weights:v.weights,n:v.n}));
+    const without=fedAvgExcluding(ups,id);
+    const soloSnap=await get(ref(db,`${P}/solo`));
+    const solos=Object.entries(soloSnap.val()||{}).filter(([k])=>k!==id).map(([,v])=>v);
+    const peerW=solos.length?solos[r%solos.length].weights:null;
+
+    const myWithout=without?without.weights:g.weights;
+    const myPeer=peerW||g.weights;
+    if(me.n){
+      await set(ref(db,`${P}/evals/${r}/${id}`),{
+        looCorrect:corr(myWithout,me.rows,me.ys),
+        peerCorrect:corr(myPeer,me.rows,me.ys),
+        total:me.n });
+    }
+    emit({round:r, weights:g.weights, centres:g.centres, patients:g.patients,
+          myWithout, myPeer});
+  });
+
+  // pooled evaluation numbers, summed by the presenter
+  onValue(ref(db,`${P}/pooled`),snap=>{
+    const all=snap.val(); if(!all) return;
+    const r=Math.max(...Object.keys(all).map(Number));
+    const p=all[r];
+    emit({pooledLoo:p.loo, pooledPeer:p.peer, pooledTotal:p.total});
+  });
+
+  return {
+    kind:'firebase',
+    onGlobal(f){ ls.push(f); },
+    async join(n){ name=n; return true; },
+    setLocal(rows,ys){ me={rows,ys,n:rows.length}; },
+    async publishSolo(w,n){ solo=w; await set(ref(db,`${P}/solo/${id}`),{name,weights:w,n}); },
+    async submit(weights,n){
+      const rSnap=await get(ref(db,`${P}/meta/round`));
+      const next=(rSnap.val()||0)+1;
+      await set(ref(db,`${P}/updates/${next}/${id}`),{name,weights,n});
+      return next;
+    }
+  };
+}
+
+let CFG=FIREBASE_CONFIG;
+let TRANSPORT;
+if(CFG&&CFG.apiKey){
+  try{ TRANSPORT = await makeFirebaseTransport(CFG); }
+  catch(err){
+    // Firebase was configured but unreachable — say so loudly rather than
+    // dropping into the mock and looking like everything is fine.
+    TRANSPORT = MockTransport;
+    const b=document.createElement('div');
+    b.style.cssText='background:#d03b3b;color:#fff;padding:9px 14px;font-size:13px;'+
+      'font-weight:600;text-align:center;line-height:1.4';
+    b.textContent='Cannot reach Firebase — check the wifi login page, then reload. '+
+      'Running the offline demo meanwhile.';
+    document.body.insertBefore(b, document.body.firstChild);
+  }
+} else { TRANSPORT = MockTransport; }
+// Make the offline fallback impossible to miss — opening this as a file
+// silently drops you into mock mode, which looks identical until it matters.
+if(TRANSPORT.kind==='mock' && location.protocol==='file:'){
+  const b=document.createElement('div');
+  b.style.cssText='background:#fab219;color:#0b0b0b;padding:9px 14px;font-size:13px;'+
+    'font-weight:600;text-align:center;line-height:1.4';
+  b.textContent='Opened as a file — running the offline demo. Serve over http to use Firebase.';
+  document.body.insertBefore(b, document.body.firstChild);
+}
+
+
+/* =====================================================================
+   STATE + WIZARD
+   ===================================================================== */
+const pct=x=>x==null?'—':(x*100).toFixed(0)+'%';
+
+const STEPS=[...document.querySelectorAll('.step')];
+const KEYS=STEPS.map(s=>s.dataset.k);
+let cur=0, maxStep=0;
+$('pips').innerHTML=STEPS.map((_,i)=>`<b data-i="${i}"></b>`).join('');
+$('pips').onclick=e=>{ const i=e.target.dataset?.i; if(i!==undefined && +i<=maxStep) go(+i); };
+function go(i){
+  cur=Math.max(0,Math.min(i,STEPS.length-1));
+  maxStep=Math.max(maxStep,cur);
+  STEPS.forEach((s,k)=>s.classList.toggle('on',k===cur));
+  [...$('pips').children].forEach((b,k)=>{
+    b.className = k===cur?'now':(k<=maxStep?'done':''); });
+  document.querySelector('main').scrollTop=0;
+}
+const goKey=k=>go(KEYS.indexOf(k));
+$('sessTag').textContent=SESSION+(TRANSPORT.kind==='mock'?' · offline':'');
+
+/* segmented controls */
+const V={};
+document.querySelectorAll('.seg[data-bin]').forEach(seg=>{
+  const key=seg.dataset.bin;
+  seg.querySelectorAll('button').forEach(b=>{
+    b.setAttribute('aria-pressed','false');
+    b.onclick=()=>{ seg.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));
+      b.setAttribute('aria-pressed','true'); V[key]=+b.dataset.v;
+      seg.classList.remove('bad');
+      const e=$('e'+key.slice(1).replace(/^./,c=>c.toUpperCase())); if(e) e.classList.remove('show');
+      if(key[0]==='p') renderPredict(); };
+  });
+});
+function setSeg(key,v){
+  const seg=document.querySelector(`.seg[data-bin="${key}"]`);
+  seg.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',(+b.dataset.v===v)?'true':'false'));
+  seg.classList.remove('bad'); V[key]=v;
+}
+['pSex','pSero','pSmoke','pEro'].forEach(k=>setSeg(k,k==='pSex'?1:0));
+
+/* ---------------------------------------------------------- 1 JOIN */
+$('btnJoin').onclick=async()=>{
+  const nm=$('centreName').value.trim();
+  if(nm.length<2){ $('centreName').classList.add('bad'); $('eCentre').classList.add('show'); return; }
+  S.centre=nm; await TRANSPORT.join(nm);
+  $('whoTag').textContent=nm+' · joined';
+  goKey('patients');
+};
+$('centreName').addEventListener('input',()=>{
+  $('centreName').classList.remove('bad'); $('eCentre').classList.remove('show'); });
+
+/* ------------------------------------------------------ 2 PATIENTS */
+/* Validation. Blocks empty and absurd values, and flags the
+   combinations that are internally impossible.                      */
+function readForm(){
+  const errs={};
+  const num=(id,key,lo,hi,name,dp)=>{
+    const raw=$(id).value.trim();
+    if(raw===''){ errs[key]=`${name} is required.`; return null; }
+    const v=Number(raw);
+    if(!isFinite(v)){ errs[key]=`${name} must be a number.`; return null; }
+    if(v<lo||v>hi){ errs[key]=`${name} must be between ${lo} and ${hi}.`; return null; }
+    return dp?+v.toFixed(dp):v;
+  };
+  const age=num('fAge','Age',18,95,'Age',0);
+  const dur=num('fDur','Dur',0,40,'Duration',1);
+  const das=num('fDas','Das',0,9.4,'DAS28',1);
+  ['fSex','fSero','fSmoke','fEro'].forEach(k=>{
+    if(V[k]===undefined) errs[k.slice(1)]='required';
+  });
+  if(V.fOut===undefined) errs.Out='required';
+  // cross-field sanity
+  if(age!=null&&dur!=null&&dur>age-15)
+    errs.Dur=`Duration of ${dur}y is not possible for a ${age}-year-old.`;
+  if(das!=null&&(das<1||das>9.4))
+    errs.Das='DAS28 only runs from 0 to 9.4.';
+  return {row: (age!=null&&dur!=null&&das!=null)
+            ? [age,V.fSex,dur,das,V.fSero,V.fSmoke,V.fEro] : null,
+          y:V.fOut, errs};
+}
+function showErrs(errs){
+  const map={Age:['fAge','eAge'],Dur:['fDur','eDur'],Das:['fDas','eDas']};
+  Object.entries(map).forEach(([k,[inp,el]])=>{
+    const has=!!errs[k];
+    $(inp).classList.toggle('bad',has);
+    $(el).textContent=errs[k]||''; $(el).classList.toggle('show',has);
+  });
+  [['Sex','fSex','eSex'],['Sero','fSero','eSero'],['Smoke','fSmoke','eSmoke'],
+   ['Ero','fEro','eEro'],['Out','fOut','eOut']].forEach(([k,seg,el])=>{
+    const has=!!errs[k];
+    document.querySelector(`.seg[data-bin="${seg}"]`).classList.toggle('bad',has);
+    $(el).classList.toggle('show',has);
+  });
+}
+['fAge','fDur','fDas'].forEach(id=>$(id).addEventListener('input',()=>{
+  $(id).classList.remove('bad');
+  $('e'+id.slice(1)).classList.remove('show'); }));
+
+const rr=(a,b,dp=0)=>{const v=a+Math.random()*(b-a); return dp?+v.toFixed(dp):Math.round(v);};
+$('btnRandom').onclick=()=>{
+  const age=rr(24,74);
+  $('fAge').value=age;
+  $('fDur').value=rr(0.5,Math.min(15,age-18),1);
+  $('fDas').value=rr(3.2,7.2,1);
+  setSeg('fSex',Math.random()<.76?1:0);
+  setSeg('fSero',Math.random()<.62?1:0);
+  setSeg('fSmoke',Math.random()<.26?1:0);
+  setSeg('fEro',Math.random()<.42?1:0);
+  showErrs({});                       // clears any red state
+};
+$('btnAdd').onclick=()=>{
+  const {row,y,errs}=readForm();
+  showErrs(errs);
+  if(Object.keys(errs).length||!row) return;
+  if(S.patients.length>=10) return;
+  S.patients.push({row,y});
+  ['fAge','fDur','fDas'].forEach(id=>$(id).value='');
+  ['fSex','fSero','fSmoke','fEro','fOut'].forEach(k=>{
+    document.querySelector(`.seg[data-bin="${k}"]`).querySelectorAll('button')
+      .forEach(b=>b.setAttribute('aria-pressed','false'));
+    delete V[k];
+  });
+  renderPatients();
+  window.scrollTo({top:0,behavior:'smooth'});
+};
+function renderPatients(){
+  const n=S.patients.length, ny=S.patients.filter(p=>p.y===1).length;
+  $('ptCount').textContent=`${n} of 10 entered · ${ny} responded, ${n-ny} did not`;
+  $('balance').innerHTML=Array.from({length:10},(_,i)=>{
+    const p=S.patients[i]; return `<div class="pip ${p?(p.y?'y':'n'):''}"></div>`;}).join('');
+  $('ptTableWrap').innerHTML = n? `<table class="pts"><thead><tr>
+    <th>#</th><th>Age</th><th>Sex</th><th>Dur</th><th>DAS28</th><th>RF</th><th>Smk</th><th>Ero</th><th>Resp</th>
+    </tr></thead><tbody>${S.patients.map((p,i)=>`<tr>
+    <td>${i+1}</td><td>${p.row[0]}</td><td>${p.row[1]?'F':'M'}</td><td>${p.row[2]}</td><td>${p.row[3]}</td>
+    <td>${p.row[4]?'+':'−'}</td><td>${p.row[5]?'+':'−'}</td><td>${p.row[6]?'+':'−'}</td>
+    <td><span class="tag ${p.y?'y':'n'}">${p.y?'yes':'no'}</span></td></tr>`).join('')}</tbody></table>`:'';
+  const ready=n>=10;
+  $('toTrain').disabled=!ready;
+  $('btnAdd').disabled=ready;
+  if(ready){
+    S.rows=S.patients.map(p=>p.row); S.ys=S.patients.map(p=>p.y);
+    $('btnRandom').disabled=true;
+  }
+}
+renderPatients();
+$('toTrain').onclick=()=>{ renderWeights('weightsMine',zeroW()); goKey('train'); };
+
+/* ------------------------------------------------------- weight bars */
+function renderWeights(target,w){
+  const max=Math.max(1,...w.map(v=>Math.abs(v)));
+  $(target).innerHTML=w.map((v,k)=>{
+    const f=Math.abs(v)/max*50, pos=v>=0;
+    return `<div class="wrow"><span class="wname">${WNAMES[k]}</span>
+      <span class="wbar"><span class="zero"></span>
+      <i style="${pos?'left:50%;':'right:50%;'}width:${f}%;
+         background:${pos?'var(--series-1)':'var(--series-2)'}"></i></span>
+      <span class="wval">${v.toFixed(2)}</span></div>`;}).join('');
+}
+
+/* --------------------------------------------------------- 3 TRAIN */
+$('backP').onclick=()=>goKey('patients');
+$('btnTrain').onclick=()=>{
+  const start=(S.global&&S.global.weights)?S.global.weights.slice():zeroW();
+  S.mine=trainLocal(start,S.rows,S.ys);
+  if(!S.alone){
+    S.alone=trainLocal(zeroW(),S.rows,S.ys,{epochs:TRAIN.epochs*TOTAL_ROUNDS});
+    TRANSPORT.setLocal(S.rows,S.ys);
+    TRANSPORT.publishSolo(S.alone,S.rows.length);
+  }
+  renderWeights('weightsMine',S.mine);
+  $('trainNote').innerHTML=S.global
+    ? 'Trained again — starting from the shared model, not from zero. That restart each round is what makes averaging work.'
+    : 'Trained on your ten patients, starting from zero. These eight numbers are your whole model.';
+  $('toSend').disabled=false;
+  $('payload').textContent='[ '+S.mine.map(v=>v.toFixed(4)).join(',  ')+' ]';
+};
+$('toSend').onclick=()=>goKey('send');
+
+/* ---------------------------------------------------------- 4 SEND */
+$('backT').onclick=()=>goKey('train');
+$('btnSend').onclick=async()=>{
+  $('btnSend').disabled=true; $('btnSend').textContent='Sending…';
+  goKey('live');
+  S.auto=true;                      // from here on, this centre joins every round by itself
+  renderWeights('weightsMineLive',S.mine);
+  markSent(await TRANSPORT.submit(S.mine, S.rows.length));
+};
+
+/* ------------------------------------------------- the device ledger */
+/* One row per round, so a participant can see that the training really
+   is happening here, ten separate times, and that nothing but eight
+   numbers ever leaves.                                                 */
+function ledgerRow(r){
+  let e=S.ledger.find(x=>x.round===r);
+  if(!e){ e={round:r,trained:false,sent:false,centres:null};
+          S.ledger.push(e); S.ledger.sort((a,b)=>a.round-b.round); }
+  return e;
+}
+function markSent(r){
+  if(!r) return;
+  const e=ledgerRow(r); e.trained=true; e.sent=true; renderLedger();
+}
+function renderLedger(){
+  $('dTrained').textContent=S.ledger.filter(e=>e.trained).length;
+  $('dSent').textContent   =S.ledger.filter(e=>e.sent).length;
+  $('dPat').textContent    ='0';
+  $('ledger').innerHTML=S.ledger.map(e=>{
+    const p=[];
+    if(e.trained) p.push('<span class="ok">trained on this device</span>');
+    if(e.sent)    p.push('<span class="ok">8 numbers sent</span>');
+    p.push(e.centres==null ? 'waiting for the room to be averaged…'
+      : e.centres>1 ? `averaged with ${e.centres-1} other centre${e.centres-1===1?'':'s'}`
+                    : 'averaged — you were the only centre in this round');
+    return `<div class="lg${e.centres==null?' now':''}"><b>Round ${e.round}</b>
+      <span class="s">${p.join(' &nbsp;·&nbsp; ')}</span></div>`;
+  }).join('');
+}
+/* How far this device's model sits from the shared one. The point is not
+   the number — it is that your neighbour's number is different.        */
+function renderDiverge(){
+  if(!S.mine||!S.global||!S.global.weights) return;
+  const g=S.global.weights;
+  const d=S.mine.reduce((a,v,k)=>a+Math.abs(v-g[k]),0)/S.mine.length;
+  $('diverge').innerHTML=`Your eight numbers sit <b>${d.toFixed(2)}</b> away from the
+    shared model's, on average. Look at the phone next to you — their distance will be
+    different, because they entered different patients. Neither of you has seen the
+    other's patients, and neither has the projector.`;
+}
+
+/* ---------------------------------------------------------- 5 LIVE */
+TRANSPORT.onGlobal(g=>{
+  S.global=g; S.complete=g.complete;
+  // round 0 is the empty model the presenter seeds when it opens the
+  // session — it is not a round anyone took part in
+  if(g.round>0 && g.centres!=null) ledgerRow(g.round).centres=g.centres;
+  renderLedger();
+  if(S.mine) renderWeights('weightsMineLive',S.mine);
+  renderDiverge();
+  if(g.round!=null && !S.curve.some(c=>c.round===g.round))
+    S.curve.push({round:g.round, acc:null, centres:g.centres});
+  const cp=S.curve.find(c=>c.round===g.round);
+  if(cp && g.pooledTotal) cp.acc=g.pooledLoo/g.pooledTotal;
+  // A partial update can arrive before any global model exists: the pooled
+  // and meta listeners emit counts with no weights attached, and on a phone
+  // that reloads mid-session those can land first. Render only what is here.
+  const hasModel = g.round!=null && Array.isArray(g.weights);
+  if(hasModel){
+    $('gRound').textContent=g.round+' / '+TOTAL_ROUNDS;
+    $('gCentres').textContent=g.centres;
+    $('gPatients').textContent=g.patients;
+    $('liveLead').textContent=g.complete
+      ? 'All rounds closed. This is the finished model.'
+      : `Round ${g.round} closed with ${g.centres} centres. More are still joining.`;
+    renderWeights('weightsGlobal',g.weights);
+  }
+  drawChart(); renderCompare(); renderPredict();
+  $('toCompare').disabled=false; $('toPredict').disabled=!g.complete;
+  maxStep=Math.max(maxStep, g.complete?6:5);
+  [...$('pips').children].forEach((b,k)=>{ b.className = k===cur?'now':(k<=maxStep?'done':''); });
+  $('btnSend').disabled=false; $('btnSend').textContent='Send my model';
+  $('btnTrain').textContent='Train again on my device';
+  if(g.complete){ $('predLocked').style.display='none'; $('predOpen').style.display='block';
+                  $('autoTag').textContent='all rounds done — your centre took part in every one'; }
+  else if(g.round!=null){
+    $('lockNote').textContent =
+      `Round ${g.round} of ${TOTAL_ROUNDS} done. This opens when the last round closes.`;
+  }
+
+  // AUTO-PARTICIPATE: nobody should tap Train and Send ten times.
+  if(S.auto && !g.complete && hasModel && g.round>S.lastAuto && S.rows.length){
+    S.lastAuto=g.round;
+    setTimeout(()=>{
+      S.mine=trainLocal(g.weights.slice(), S.rows, S.ys);
+      renderWeights('weightsMine',S.mine);
+      $('payload').textContent='[ '+S.mine.map(v=>v.toFixed(4)).join(',  ')+' ]';
+      $('autoTag').textContent=
+        `trained again on this device — round ${g.round+1} of ${TOTAL_ROUNDS} sent`;
+      renderWeights('weightsMineLive',S.mine);
+      renderDiverge();
+      TRANSPORT.submit(S.mine, S.rows.length).then(markSent);
+    }, 700);
+  }
+});
+$('toCompare').onclick=()=>goKey('compare');
+$('toPredict').onclick=()=>goKey('predict');
+
+function drawChart(){
+  const d=S.curve.filter(p=>p.acc!=null); if(!d.length) return;
+  const W=520,H=185,L=34,R=16,T=12,B=26, iw=W-L-R, ih=H-T-B;
+  const maxR=Math.max(TOTAL_ROUNDS,...d.map(p=>p.round));
+  const x=r=>L+(r-1)/(maxR-1)*iw, y=a=>T+ih-((a-0.4)/0.6)*ih;
+  const pts=d.map(p=>[x(p.round),y(p.acc)]);
+  const line=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  const area=line+` L${pts.at(-1)[0].toFixed(1)} ${(T+ih).toFixed(1)} L${pts[0][0].toFixed(1)} ${(T+ih).toFixed(1)} Z`;
+  const last=d.at(-1);
+  $('chart').innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img"
+    aria-label="Shared model accuracy by round, now ${pct(last.acc)} across ${last.centres} centres">
+    ${[0.5,0.6,0.7,0.8,0.9,1].map(t=>`<line class="grid" x1="${L}" x2="${W-R}" y1="${y(t).toFixed(1)}" y2="${y(t).toFixed(1)}"/>
+      <text x="${L-6}" y="${(y(t)+3).toFixed(1)}" text-anchor="end">${t*100}%</text>`).join('')}
+    <line class="axis" x1="${L}" x2="${W-R}" y1="${T+ih}" y2="${T+ih}"/>
+    <path d="${area}" fill="var(--series-1)" opacity=".12"/>
+    <path d="${line}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    ${pts.map((p,i)=>`<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="${i===pts.length-1?5:3}"
+      fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/>`).join('')}
+    <text x="${W-R}" y="${(y(last.acc)-12).toFixed(1)}" text-anchor="end"
+      style="fill:var(--text-primary);font-size:13px;font-weight:660">${pct(last.acc)}</text>
+    <text x="${((L+W-R)/2).toFixed(0)}" y="${H-4}" text-anchor="middle">round →  centres joining</text>
+  </svg>`;
+}
+
+/* ------------------------------------------------------- 6 COMPARE */
+function renderCompare(){
+  const g=S.global; if(!g||!g.myWithout||!g.myPeer) return;
+  const pooledLoo=g.pooledTotal?g.pooledLoo/g.pooledTotal:null;
+  const pooledPeer=g.pooledTotal?g.pooledPeer/g.pooledTotal:null;
+  const myLoo=accOf(g.myWithout,S.rows,S.ys);
+  const myPeer=accOf(g.myPeer,S.rows,S.ys);
+  const bar=(l,v,c,x='')=>`<div class="lbl"><span>${l}</span><b>${pct(v)}${x}</b></div>
+    <div class="track"><i style="width:${((v||0)*100).toFixed(1)}%;background:${c}"></i></div>`;
+  const sm=t=>` <span style="color:var(--muted);font-weight:400">${t}</span>`;
+  $('cmpBars').innerHTML=
+    bar('One centre&rsquo;s model, on your ten patients', myPeer,'var(--series-2)',
+        sm(`(${corr(g.myPeer,S.rows,S.ys)}/10)`))+
+    bar('All centres&rsquo; model — yours excluded — on your ten', myLoo,'var(--series-1)',
+        sm(`(${corr(g.myWithout,S.rows,S.ys)}/10)`))+
+    bar('Same comparison, pooled across every centre', pooledLoo,'var(--series-1)',
+        sm(`(${g.pooledLoo}/${g.pooledTotal})`))+
+    bar('&nbsp;&nbsp;…and one centre alone, pooled', pooledPeer,'var(--series-2)',
+        sm(`(${g.pooledPeer}/${g.pooledTotal})`));
+  const better=pooledLoo>pooledPeer;
+  $('cmpVerdict').innerHTML=`<p class="note" style="${better?'color:var(--good);font-weight:620':''}">
+    ${better?'The model built by everyone is better on patients it never saw than any single centre&rsquo;s model is.'
+            :'The gap has not opened yet — more centres are still joining.'}</p>
+    <p class="note">Ten patients is a very small test. Trust the pooled rows, not your own two lines.</p>`;
+}
+
+/* ------------------------------------------------------- 7 PREDICT */
+function renderPredict(){
+  if(!S.global||!S.global.weights) return;
+  const a=+$('pAge').value, d=+$('pDur').value, s=+$('pDas').value;
+  if(![a,d,s].every(isFinite)) return;
+  const p=prob(S.global.weights,[a,V.pSex,d,s,V.pSero,V.pSmoke,V.pEro]);
+  $('predVal').textContent=(p*100).toFixed(0)+'%';
+  $('predVal').style.color=p>=.5?'var(--series-1)':'var(--series-2)';
+  $('predSub').textContent=(p>=.5?'chance of responding — the model leans yes'
+                                 :'chance of responding — the model leans no');
+}
+['pAge','pDur','pDas'].forEach(id=>$(id).addEventListener('input',renderPredict));
+
+/* ------------------------------------------------------------ start */
+go(0);
+if(!AUTOSTART){ /* presenter opens the room; mock opens immediately */ }
+if('wakeLock' in navigator){
+  const lock=()=>navigator.wakeLock.request('screen').catch(()=>{});
+  lock(); document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') lock(); });
+}
+</script>
+</body>
+</html>
